@@ -1,0 +1,11 @@
+{
+ "MessageID": "3",
+ "OriginalRecipient": "abc123def456@leads.example.co.uk",
+ "From": "member@members.ebay.co.uk",
+ "FromFull": {
+  "Email": "member@members.ebay.co.uk",
+  "Name": "eBay"
+ },
+ "Subject": "Question about Vauxhall Corsa",
+ "TextBody": "Name: Priya Example\nEmail: priya@example.com\nMessage: How many miles has the Corsa done?"
+}

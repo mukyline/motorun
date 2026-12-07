@@ -1,0 +1,11 @@
+{
+ "MessageID": "4",
+ "OriginalRecipient": "abc123def456@leads.example.co.uk",
+ "From": "jo@example.com",
+ "FromFull": {
+  "Email": "jo@example.com",
+  "Name": "Jo Example"
+ },
+ "Subject": "The A3",
+ "TextBody": "Hi, can I view the Audi A3 on Saturday? My number is 07700 900456."
+}

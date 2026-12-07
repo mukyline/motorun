@@ -1,0 +1,11 @@
+{
+ "MessageID": "5",
+ "OriginalRecipient": "abc123def456@leads.example.co.uk",
+ "From": "lee@example.com",
+ "FromFull": {
+  "Email": "lee@example.com",
+  "Name": "Lee Example"
+ },
+ "Subject": "Question",
+ "TextBody": "Do you have any vans?"
+}

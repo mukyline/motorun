@@ -1,0 +1,11 @@
+{
+ "MessageID": "2",
+ "OriginalRecipient": "abc123def456@leads.example.co.uk",
+ "From": "noreply@gumtree.com",
+ "FromFull": {
+  "Email": "noreply@gumtree.com",
+  "Name": "Gumtree"
+ },
+ "Subject": "Reply to your ad: Audi A3",
+ "TextBody": "Dan has sent you a message about your Audi A3. Log in to read it."
+}

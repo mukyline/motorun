@@ -1,0 +1,11 @@
+{
+ "MessageID": "1",
+ "OriginalRecipient": "abc123def456@leads.example.co.uk",
+ "From": "enquiries@autotrader.co.uk",
+ "FromFull": {
+  "Email": "enquiries@autotrader.co.uk",
+  "Name": "Auto Trader"
+ },
+ "Subject": "Enquiry about your 2020 BMW 3 Series",
+ "TextBody": "Name: Sam Example\nEmail: sam@example.com\nPhone: 07700 900123\nMessage: Is the 2020 BMW 3 Series still available?\n\nSent 7 December 2026"
+}
