@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moto Run leads</title>
+<title>Moto Run</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f6f4;color:#161616;font:16px/1.5 system-ui,sans-serif}
 main{max-width:760px;margin:0 auto;padding:24px 16px}h1{margin:0 0 20px}
@@ -13,11 +13,15 @@ label{display:flex;flex-direction:column;gap:4px;font-size:14px}.row{display:fle
 .muted{color:#55554f;font-size:14px}.flag{color:#8a3b00;font-weight:600;font-size:14px}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;background:#f6f6f4;padding:12px;border-radius:8px}
 p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}[hidden]{display:none!important}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:20px}nav button[aria-current=page]{background:#161616;border-color:#161616;color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:#fff;border:1px solid #e6e6e2;border-radius:14px;padding:18px}.tile b{display:block;font-size:30px}
+article img{width:100%;max-height:320px;object-fit:cover;border-radius:10px}
 </style>
 </head>
 <body>
 <main>
-<h1>Leads</h1>
+<h1 id="heading">Moto Run</h1>
 <form id="login">
   <label>Email <input name="email" type="email" required autocomplete="username"></label>
   <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
@@ -25,6 +29,13 @@ p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}[hidden]{display:none!imp
 </form>
 <p id="error" class="flag" role="alert"></p>
 <section id="app" hidden>
+  <nav aria-label="Sections">
+    <button data-tab="today">Today</button><button data-tab="leads">Leads</button>
+    <button data-tab="stock">Stock</button><button data-tab="month">This month</button>
+    <button id="signout">Sign out</button>
+  </nav>
+  <section id="today"></section>
+  <section id="leads" hidden>
   <div class="row">
     <button id="paste" class="primary">Paste message</button>
     <button id="call">Add call</button>
@@ -41,6 +52,28 @@ p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}[hidden]{display:none!imp
     <div class="row"><button class="primary">Save lead</button><button type="button" id="cancel">Cancel</button></div>
   </form>
   <div id="list"></div>
+  </section>
+  <section id="stock" hidden>
+    <button id="addCar" class="primary">Add car</button>
+    <form id="carForm" hidden>
+      <strong id="carTitle"></strong>
+      <label>Year <input name="year" type="number" min="1900" max="2100" required></label>
+      <label>Make <input name="make" required placeholder="BMW"></label>
+      <label>Model <input name="model" required placeholder="320d"></label>
+      <label>Other names buyers use (separate with commas) <input name="aliases" placeholder="3 series"></label>
+      <label>Mileage <input name="mileage" type="number" min="0"></label>
+      <label>Asking price (£) <input name="price" type="number" min="0" step="0.01"></label>
+      <label>What you paid (£) <input name="purchase_price" type="number" min="0" step="0.01"></label>
+      <label>Preparation costs (£) <input name="prep_cost" type="number" min="0" step="0.01"></label>
+      <label>Status <select name="status"><option value="available">Available</option><option value="preparing">In preparation</option><option value="reserved">Reserved</option><option value="sold">Sold</option></select></label>
+      <label data-sold>Sale price (£) <input name="sale_price" type="number" min="0" step="0.01"></label>
+      <label data-sold>Date sold <input name="sold_date" type="date"></label>
+      <label>Photo <input name="photoFile" type="file" accept="image/*"></label>
+      <div class="row"><button class="primary">Save car</button><button type="button" id="cancelCar">Cancel</button></div>
+    </form>
+    <div id="carList"></div>
+  </section>
+  <section id="month" hidden></section>
 </section>
 </main>
 <script type="module" src="app.js"></script>
