@@ -3,7 +3,7 @@ import { manualLead } from './parse.js';
 
 const $ = (id) => document.getElementById(id);
 let token = sessionStorage.getItem('token');
-let cars = [], dealershipId = null, kind = 'paste', tab = 'today', editing = null;
+let cars = [], dealershipName = '', dealershipId = null, kind = 'paste', tab = 'today', editing = null;
 const TITLES = { today: 'Today', leads: 'Leads', stock: 'Stock', month: 'This month' };
 const STATUS = { available: 'Available', preparing: 'In preparation', reserved: 'Reserved', sold: 'Sold' };
 const money = (n) => '£' + Number(n).toLocaleString('en-GB', { maximumFractionDigits: 2 });
@@ -19,15 +19,23 @@ async function call(path, options = {}) {
   const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
-function signedOut() { token = null; sessionStorage.removeItem('token'); $('login').hidden = false; $('app').hidden = true; $('heading').textContent = 'Moto Run'; }
+function signedOut() { token = null; sessionStorage.removeItem('token'); $('login').hidden = false; $('app').hidden = true; }
 function show(name) {
   tab = name; $('heading').textContent = TITLES[name];
+  const date = new Date().toLocaleDateString('en-GB', name === 'month' ? { month: 'long', year: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'long' });
+  $('subheading').textContent = [dealershipName, date].filter(Boolean).join(' · ');
   for (const key of Object.keys(TITLES)) $(key).hidden = key !== name;
   for (const b of document.querySelectorAll('nav [data-tab]')) b.setAttribute('aria-current', b.dataset.tab === name ? 'page' : 'false');
 }
+let toastTimer;
+function toast(text) { $('toast').textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').textContent = ''; }, 2500); }
 const run = (fn) => async (event) => {
   event?.preventDefault(); $('error').textContent = '';
-  try { await fn(event); } catch (e) { $('error').textContent = e.message; }
+  const button = event?.submitter || (event?.currentTarget?.tagName === 'BUTTON' ? event.currentTarget : null);
+  if (button) button.disabled = true;
+  try { await fn(event); }
+  catch (e) { $('error').textContent = e.message; setTimeout(() => { $('error').textContent = ''; }, 6000); }
+  finally { if (button) button.disabled = false; }
 };
 // Text from buyers is only ever added as text, never as HTML.
 const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
@@ -37,33 +45,52 @@ function carOptions(select, selected) {
   select.value = selected || '';
 }
 
-function card(lead) {
-  const a = el('article');
-  a.append(el('strong', lead.buyer_name || 'Name unknown'),
-    el('div', [lead.source, lead.kind === 'call' ? 'Call' : null, lead.buyer_phone, lead.buyer_email,
-      new Date(lead.created_at).toLocaleString('en-GB')].filter(Boolean).join(' · '), 'muted'));
-  if (lead.status === 'needs_checking') a.append(el('div', 'Needs checking: ' + lead.check_reasons.join(', '), 'flag'));
-  a.append(el('p', lead.message.length > 400 ? lead.message.slice(0, 400) + '…' : lead.message));
+function contact(lead) {
+  const row = el('div', null, 'row muted');
+  if (lead.buyer_phone) { const a = el('a', lead.buyer_phone); a.href = 'tel:' + lead.buyer_phone.replace(/[^0-9+]/g, ''); row.append(a); }
+  if (lead.buyer_email) { const a = el('a', lead.buyer_email); a.href = 'mailto:' + encodeURIComponent(lead.buyer_email).replace('%40', '@'); row.append(a); }
+  return row;
+}
+const when = (d) => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const message = (text) => el('p', text.length > 400 ? text.slice(0, 400) + '…' : text, 'message');
 
-  const label = el('label', 'Car'); const select = el('select'); carOptions(select, lead.car_id); label.append(select); a.append(label);
-  const save = (changes) => run(async () => {
-    await call(`/rest/v1/leads?id=eq.${lead.id}`, { method: 'PATCH', body: JSON.stringify(changes()) }); await load();
+function card(lead) {
+  const a = el('article', null, 'card item');
+  const top = el('div', null, 'top');
+  const who = el('div'); who.append(el('strong', lead.buyer_name || 'Name unknown'), el('span', '  ' + when(lead.created_at), 'muted'));
+  top.append(who, el('span', lead.kind === 'call' ? 'Call' : lead.source || 'Message', 'badge blue'));
+  a.append(top, contact(lead));
+  if (lead.status === 'needs_checking') a.append(el('div', 'Needs checking: ' + lead.check_reasons.join(', '), 'flag'));
+  if (lead.message) a.append(message(lead.message));
+
+  const fields = el('div', null, 'fields');
+  const label = el('label', 'Car'); const select = el('select'); carOptions(select, lead.car_id); label.append(select);
+  const time = el('input'); time.type = 'datetime-local'; time.value = localInput(lead.viewing_at);
+  const timeLabel = el('label', 'Viewing booked for'); timeLabel.append(time);
+  fields.append(label, timeLabel); a.append(fields);
+
+  const save = (changes, said) => run(async () => {
+    await call(`/rest/v1/leads?id=eq.${lead.id}`, { method: 'PATCH', body: JSON.stringify(changes()) }); await load(); toast(said);
   });
-  const when = el('input'); when.type = 'datetime-local'; when.value = localInput(lead.viewing_at);
-  const whenLabel = el('label', 'Viewing booked for'); whenLabel.append(when); a.append(whenLabel);
-  const viewing = () => ({ viewing_at: when.value ? new Date(when.value).toISOString() : null });
+  const viewing = () => ({ viewing_at: time.value ? new Date(time.value).toISOString() : null });
   const row = el('div', null, 'row');
-  const ok = el('button', lead.status === 'needs_checking' ? 'I have checked this' : 'Save');
-  ok.onclick = save(() => ({ car_id: select.value || null, status: 'new', check_reasons: [], ...viewing() }));
-  const done = el('button', 'Done');
-  done.onclick = save(() => ({ status: 'done', ...viewing() }));
+  const ok = el('button', lead.status === 'needs_checking' ? 'I have checked this' : 'Save changes', 'primary');
+  ok.onclick = save(() => ({ car_id: select.value || null, status: 'new', check_reasons: [], ...viewing() }), 'Saved');
+  const done = el('button', 'Mark as done');
+  done.onclick = save(() => ({ status: 'done', ...viewing() }), 'Marked as done');
   row.append(ok, done); a.append(row);
 
   const details = el('details'); const o = lead.original || {};
-  details.append(el('summary', 'Original'),
+  details.append(el('summary', 'Show original'),
     el('pre', o.typed ?? `From: ${o.From || ''}\nSubject: ${o.Subject || ''}\n\n${o.TextBody || o.HtmlBody || ''}`));
   a.append(details);
   return a;
+}
+
+function empty(text, buttonText, action) {
+  const box = el('div', null, 'card empty'); box.append(el('p', text, 'muted'));
+  if (buttonText) { const b = el('button', buttonText); b.type = 'button'; b.onclick = action; box.append(b); }
+  return box;
 }
 
 async function load() {
@@ -71,6 +98,7 @@ async function load() {
   if (!members.length) throw new Error('This login is not linked to a dealership yet.');
   dealershipId = members[0].dealership_id;
   cars = await call(`/rest/v1/cars?dealership_id=eq.${dealershipId}&select=*&order=make`);
+  dealershipName = (await call(`/rest/v1/dealerships?id=eq.${dealershipId}&select=name`))[0]?.name || '';
   const leads = await call(`/rest/v1/leads?dealership_id=eq.${dealershipId}&status=neq.done&select=*&order=created_at.desc&limit=100`);
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
   const tomorrow = new Date(midnight); tomorrow.setDate(tomorrow.getDate() + 1);
@@ -80,47 +108,60 @@ async function load() {
     call(`${base}&viewing_at=gte.${midnight.toISOString()}&viewing_at=lt.${tomorrow.toISOString()}&select=*&order=viewing_at`),
   ]);
   $('login').hidden = true; $('app').hidden = false;
-  $('list').replaceChildren(...(leads.length ? leads.map(card) : [el('p', 'No open leads.', 'muted')]));
+  $('list').replaceChildren(...(leads.length ? leads.map(card) : [empty('No open leads. New enquiries and calls will show here.', 'Add a call', () => openForm('call'))]));
   renderToday(leads, todays, viewings); renderStock(); renderMonth(); show(tab);
 }
 
 function tiles(items) {
   const box = el('div', null, 'tiles');
-  for (const [label, value] of items) { const t = el('div', label, 'tile'); t.append(el('b', value)); box.append(t); }
+  for (const [label, value, target, alert] of items) {
+    const t = el(target ? 'button' : 'div', label, alert ? 'tile alert' : 'tile'); t.append(el('b', value));
+    if (target) t.onclick = () => show(target);
+    box.append(t);
+  }
   return box;
 }
 
 function renderToday(open, todays, viewings) {
-  const list = viewings.map((v) => {
+  const booked = viewings.map((v) => {
     const car = cars.find((c) => c.id === v.car_id);
-    const a = el('article');
-    a.append(el('strong', `${new Date(v.viewing_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} · ${v.buyer_name || 'Name unknown'}`),
-      el('div', [car ? carName(car) : 'Car not chosen', v.buyer_phone].filter(Boolean).join(' · '), 'muted'));
+    const a = el('article', null, 'card item'); const top = el('div', null, 'top');
+    top.append(el('strong', v.buyer_name || 'Name unknown'), el('span', new Date(v.viewing_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), 'badge blue'));
+    a.append(top, el('div', car ? carName(car) : 'Car not chosen', 'muted'), contact(v));
     return a;
   });
+  const latest = open.slice(0, 3).map((l) => {
+    const a = el('article', null, 'card item'); const top = el('div', null, 'top');
+    top.append(el('strong', l.buyer_name || 'Name unknown'), el('span', l.status === 'needs_checking' ? 'Needs checking' : l.source || 'Call', l.status === 'needs_checking' ? 'badge amber' : 'badge blue'));
+    a.append(top); if (l.message) a.append(message(l.message));
+    return a;
+  });
+  const section = (title, items, none) => { const box = el('div'); const list = el('div', null, 'list'); list.append(...(items.length ? items : [empty(none)])); box.append(el('h2', title), list); return box; };
+  const waiting = open.filter((l) => l.status === 'needs_checking').length;
   $('today').replaceChildren(tiles([
-    ['New leads today', todays.length],
-    ['Calls logged today', todays.filter((l) => l.kind === 'call').length],
-    ['Needs checking', open.filter((l) => l.status === 'needs_checking').length],
-    ['Viewings today', viewings.length],
-    ['Cars in stock', cars.filter((c) => c.status !== 'sold').length],
-  ]), ...list);
+    ['New leads today', todays.length, 'leads'],
+    ['Calls logged today', todays.filter((l) => l.kind === 'call').length, 'leads'],
+    ['Needs checking', waiting, 'leads', waiting > 0],
+    ['Cars in stock', cars.filter((c) => c.status !== 'sold').length, 'stock'],
+  ]), section("Today's viewings", booked, 'No viewings booked for today.'), section('Latest enquiries', latest, 'No open enquiries.'));
 }
 
 function carCard(c) {
-  const a = el('article');
+  const a = el('article', null, 'card car');
   if (c.photo?.startsWith('data:image/')) { const img = el('img'); img.src = c.photo; img.alt = carName(c); a.append(img); }
-  a.append(el('strong', carName(c)),
-    el('div', [c.mileage != null ? `${c.mileage.toLocaleString('en-GB')} miles` : null, STATUS[c.status]].filter(Boolean).join(' · '), 'muted'));
+  else a.append(el('div', 'No photo yet', 'nophoto'));
+  const body = el('div', null, 'body'); const top = el('div', null, 'top');
+  top.append(el('strong', carName(c)), el('span', STATUS[c.status], 'badge ' + c.status));
   const shown = c.status === 'sold' ? c.sale_price : c.price;
-  if (shown != null) a.append(el('b', money(shown)));
-  const edit = el('button', 'Edit'); edit.onclick = () => openCar(c); a.append(edit);
+  body.append(top, el('div', c.mileage != null ? `${c.mileage.toLocaleString('en-GB')} miles` : 'Mileage not added', 'muted'),
+    el('div', shown != null ? money(shown) : 'No price yet', shown != null ? 'price' : 'muted'));
+  const edit = el('button', 'Edit'); edit.onclick = () => openCar(c); body.append(edit); a.append(body);
   return a;
 }
 
 function renderStock() {
   const order = [...cars].sort((a, b) => (a.status === 'sold') - (b.status === 'sold'));
-  $('carList').replaceChildren(...(order.length ? order.map(carCard) : [el('p', 'No cars yet.', 'muted')]));
+  $('carList').replaceChildren(...(order.length ? order.map(carCard) : [empty('No cars yet. Add your first one.', 'Add car', () => openCar())]));
 }
 
 function renderMonth() {
@@ -129,20 +170,25 @@ function renderMonth() {
   const costed = sold.filter((c) => c.purchase_price != null);
   const profit = (c) => Number(c.sale_price) - Number(c.purchase_price) - Number(c.prep_cost);
   const rows = sold.map((c) => {
-    const a = el('article');
-    a.append(el('strong', carName(c)), el('div', c.purchase_price == null
+    const a = el('article', null, 'card item'); const top = el('div', null, 'top');
+    top.append(el('strong', carName(c)), el('span', c.purchase_price == null ? 'Profit unknown' : `Profit ${money(profit(c))}`, c.purchase_price == null ? 'badge amber' : 'badge sold'));
+    a.append(top, el('div', c.purchase_price == null
       ? `Sold ${money(c.sale_price)} · Add what you paid to see profit`
-      : `Sold ${money(c.sale_price)} · Paid ${money(c.purchase_price)} · Prep ${money(c.prep_cost)} · Profit ${money(profit(c))}`, 'muted'));
+      : `Sold ${money(c.sale_price)} · Paid ${money(c.purchase_price)} · Prep ${money(c.prep_cost)}`, 'muted'));
     return a;
   });
+  const list = el('div', null, 'list'); list.append(...(rows.length ? rows : [empty('No cars sold yet this month. Mark a car as sold in Stock.', 'Go to Stock', () => show('stock'))]));
   const notes = [el('p', 'Gross profit is before VAT and overheads.', 'muted')];
   if (costed.length < sold.length) notes.push(el('p', `${sold.length - costed.length} sold car(s) left out of profit: purchase price missing.`, 'flag'));
   $('month').replaceChildren(tiles([
     ['Cars sold', sold.length],
     ['Sales', money(sold.reduce((t, c) => t + Number(c.sale_price), 0))],
     ['Gross profit', money(costed.reduce((t, c) => t + profit(c), 0))],
-  ]), ...rows, ...notes);
+  ]), el('h2', 'Cars sold'), list, ...notes);
 }
+
+// Shows either the car form or the list of cars.
+function carForm(open) { $('carForm').hidden = !open; $('carList').hidden = open; }
 
 function soldFields() {
   const sold = $('carForm').elements.status.value === 'sold';
@@ -157,7 +203,7 @@ function openCar(c) {
   if (c) for (const key of ['year', 'make', 'model', 'mileage', 'price', 'purchase_price', 'prep_cost', 'status', 'sale_price', 'sold_date']) f.elements[key].value = c[key] ?? '';
   if (c) f.elements.aliases.value = (c.aliases || []).join(', ');
   $('carTitle').textContent = c ? `Edit ${carName(c)}` : 'Add car';
-  soldFields(); f.hidden = false; f.scrollIntoView();
+  soldFields(); show('stock'); carForm(true); window.scrollTo(0, 0);
 }
 
 // Shrinks phone photos before saving them.
@@ -174,7 +220,7 @@ async function shrink(file) {
 for (const b of document.querySelectorAll('nav [data-tab]')) b.onclick = () => show(b.dataset.tab);
 $('signout').onclick = () => { signedOut(); location.reload(); };
 $('addCar').onclick = () => openCar();
-$('cancelCar').onclick = () => { $('carForm').hidden = true; };
+$('cancelCar').onclick = () => carForm(false);
 $('carForm').elements.status.onchange = soldFields;
 $('carForm').onsubmit = run(async (e) => {
   const form = e.target, v = Object.fromEntries(new FormData(form));
@@ -192,7 +238,7 @@ $('carForm').onsubmit = run(async (e) => {
     method: editing ? 'PATCH' : 'POST',
     body: JSON.stringify(editing ? car : { ...car, dealership_id: dealershipId }),
   });
-  form.hidden = true; await load();
+  await load(); carForm(false); window.scrollTo(0, 0); toast('Car saved');
 });
 
 $('login').onsubmit = run(async (e) => {
@@ -210,7 +256,7 @@ function openForm(k) {
   $('messageLabel').textContent = k === 'call' ? 'Notes' : 'Message';
   $('add').elements.source.value = k === 'call' ? 'Phone' : 'Facebook';
   $('add').elements.message.required = k === 'paste';
-  $('add').hidden = false;
+  $('add').hidden = false; show('leads'); window.scrollTo(0, 0);
 }
 $('paste').onclick = () => openForm('paste');
 $('call').onclick = () => openForm('call');
@@ -219,6 +265,6 @@ $('refresh').onclick = run(load);
 $('add').onsubmit = run(async (e) => {
   const lead = manualLead({ kind, ...Object.fromEntries(new FormData(e.target)) }, cars);
   await call('/rest/v1/leads', { method: 'POST', body: JSON.stringify({ ...lead, dealership_id: dealershipId }) });
-  e.target.hidden = true; await load();
+  e.target.hidden = true; await load(); toast('Lead saved');
 });
 if (token) run(load)();
