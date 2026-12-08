@@ -29,6 +29,14 @@ function show(name) {
 }
 let toastTimer;
 function toast(text) { $('toast').textContent = text; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').textContent = ''; }, 2500); }
+let welcomeTimer;
+function welcome() {
+  const box = $('welcome');
+  $('welcomeText').textContent = dealershipName ? `Welcome, ${dealershipName}` : 'Welcome';
+  box.hidden = false;
+  box.onclick = () => { box.hidden = true; };
+  clearTimeout(welcomeTimer); welcomeTimer = setTimeout(box.onclick, 3500);
+}
 const run = (fn) => async (event) => {
   event?.preventDefault(); $('error').textContent = '';
   const button = event?.submitter || (event?.currentTarget?.tagName === 'BUTTON' ? event.currentTarget : null);
@@ -248,7 +256,7 @@ $('login').onsubmit = run(async (e) => {
     method: 'POST', headers: { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' }, body });
   if (!res.ok) throw new Error('Wrong email or password.');
   token = (await res.json()).access_token; sessionStorage.setItem('token', token);
-  e.target.reset(); await load();
+  e.target.reset(); await load(); show('today'); welcome();
 });
 function openForm(k) {
   kind = k; $('add').reset(); carOptions($('add').elements.car_id);
