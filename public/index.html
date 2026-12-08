@@ -19,7 +19,8 @@ button{cursor:pointer;font-weight:600}button:hover{border-color:#161616}button:d
 .row{display:flex;gap:10px;flex-wrap:wrap}.muted{color:#5c5c57;font-size:14px}.flag{color:#8a3b00;font-weight:600;font-size:14px}
 .card{background:#fff;border:1px solid #e6e6e2;border-radius:16px;padding:20px}
 
-#login{max-width:380px;margin:10vh auto;padding:32px;display:flex;flex-direction:column;gap:16px}
+.auth{max-width:420px;margin:6vh auto;padding:32px;display:flex;flex-direction:column;gap:16px}.link{border:0;background:none;color:#1d4ed8}
+#settings form{max-width:720px}
 label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:500;color:#44443f}label>*{color:#161616;font-size:15px;font-weight:400}
 
 #app{display:flex;min-height:100vh}
@@ -81,12 +82,38 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;backgrou
 </style>
 </head>
 <body>
-<form id="login" class="card">
+<form id="login" class="card auth">
   <div class="logo">motorun<span>.</span></div>
   <p class="muted">Sign in to your dealership.</p>
   <label>Email <input name="email" type="email" required autocomplete="username"></label>
   <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
   <button class="primary">Sign in</button>
+  <button type="button" class="link" id="toRegister">New garage? Create your account</button>
+  <p class="muted">Forgotten your password? Contact Motorun.</p>
+</form>
+
+<form id="register" class="card auth" hidden>
+  <div class="logo">motorun<span>.</span></div>
+  <p class="muted">Step 1 of 2: create your login. You will need your invite code next.</p>
+  <label>Your email <input name="email" type="email" required autocomplete="username"></label>
+  <label>Choose a password (at least 8 characters) <input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+  <label>Type the password again <input name="again" type="password" required autocomplete="new-password"></label>
+  <button class="primary">Continue</button>
+  <button type="button" class="link" id="toLogin">I already have an account</button>
+</form>
+
+<form id="setup" class="card auth" hidden>
+  <div class="logo">motorun<span>.</span></div>
+  <p class="muted">Step 2 of 2: tell us about your garage.</p>
+  <label>Invite code <input name="p_code" required autocomplete="off"></label>
+  <label>Garage name <input name="p_name" required placeholder="e.g. Syston Cars"></label>
+  <label>Your name <input name="p_contact" required autocomplete="name"></label>
+  <label>Main phone number <input name="p_phone" type="tel" required></label>
+  <label>Mobile number (optional) <input name="p_mobile" type="tel"></label>
+  <label>Address <input name="p_address" required></label>
+  <label>Postcode <input name="p_postcode" required></label>
+  <button class="primary">Finish</button>
+  <button type="button" class="link" id="setupOut">Sign out</button>
 </form>
 <div id="welcome" hidden>
   <div class="road">
@@ -133,6 +160,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;backgrou
     <button data-tab="leads">Leads</button>
     <button data-tab="stock">Stock</button>
     <button data-tab="month">This month</button>
+    <button data-tab="settings">Settings</button>
     <button id="signout">Sign out</button>
   </nav>
   <main>
@@ -191,6 +219,27 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;backgrou
     </section>
 
     <section id="month" hidden></section>
+
+    <section id="settings" hidden>
+      <form id="garageForm" class="card form">
+        <h2>Your garage</h2>
+        <div class="fields">
+          <label>Garage name <input name="name" required></label>
+          <label>Contact name <input name="contact_name"></label>
+          <label>Main phone number <input name="phone" type="tel" required></label>
+          <label>Mobile number <input name="mobile" type="tel"></label>
+          <label>Address <input name="address"></label>
+          <label>Postcode <input name="postcode"></label>
+        </div>
+        <div><strong>Your Moto Run number</strong><div id="motorunNumber" class="muted"></div></div>
+        <div class="row"><button class="primary">Save details</button></div>
+      </form>
+      <form id="passwordForm" class="card form">
+        <h2>Change password</h2>
+        <div class="fields"><label>New password <input name="password" type="password" minlength="8" required autocomplete="new-password"></label></div>
+        <div class="row"><button>Change password</button></div>
+      </form>
+    </section>
   </main>
 </div>
 <script type="module" src="app.js"></script>

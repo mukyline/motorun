@@ -3,8 +3,8 @@ import { manualLead } from './parse.js';
 
 const $ = (id) => document.getElementById(id);
 let token = sessionStorage.getItem('token');
-let cars = [], dealershipName = '', dealershipId = null, kind = 'paste', tab = 'today', editing = null;
-const TITLES = { today: 'Today', leads: 'Leads', stock: 'Stock', month: 'This month' };
+let cars = [], garage = {}, dealershipName = '', dealershipId = null, kind = 'paste', tab = 'today', editing = null;
+const TITLES = { today: 'Today', leads: 'Leads', stock: 'Stock', month: 'This month', settings: 'Settings' };
 const STATUS = { available: 'Available', preparing: 'In preparation', reserved: 'Reserved', sold: 'Sold' };
 const money = (n) => '£' + Number(n).toLocaleString('en-GB', { maximumFractionDigits: 2 });
 const day = (d) => new Date(d).toLocaleDateString('en-CA'); // YYYY-MM-DD, local time
@@ -13,13 +13,39 @@ const localInput = (d) => { if (!d) return ''; const x = new Date(d); return `${
 async function call(path, options = {}) {
   const headers = { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json', ...options.headers };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(SUPABASE_URL + path, { ...options, headers });
+  let res = await fetch(SUPABASE_URL + path, { ...options, headers });
+  if (res.status === 401 && await renew()) {
+    headers.Authorization = `Bearer ${token}`;
+    res = await fetch(SUPABASE_URL + path, { ...options, headers });
+  }
   if (res.status === 401) signedOut();
-  if (!res.ok) throw new Error(res.status === 401 ? 'Please sign in again.' : 'That did not work. Please try again.');
+  if (!res.ok) {
+    // P0001 is a message written for the user by our own database function.
+    const body = await res.json().catch(() => ({}));
+    throw new Error(res.status === 401 ? 'Please sign in again.' : body.code === 'P0001' ? body.message : 'That did not work. Please try again.');
+  }
   const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
-function signedOut() { token = null; sessionStorage.removeItem('token'); $('login').hidden = false; $('app').hidden = true; }
+function screen(name) { for (const id of ['login', 'register', 'setup', 'app']) $(id).hidden = id !== name; }
+function keep(session) {
+  token = session.access_token; sessionStorage.setItem('token', token);
+  if (session.refresh_token) sessionStorage.setItem('refresh', session.refresh_token);
+}
+async function auth(path, body) {
+  const res = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
+    method: 'POST', headers: { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
+}
+// Sign-ins last an hour; this renews them quietly.
+async function renew() {
+  const refresh_token = sessionStorage.getItem('refresh');
+  if (!refresh_token) return false;
+  const { ok, data } = await auth('token?grant_type=refresh_token', { refresh_token });
+  if (ok) keep(data);
+  return ok;
+}
+function signedOut() { token = null; sessionStorage.removeItem('token'); sessionStorage.removeItem('refresh'); screen('login'); }
 function show(name) {
   tab = name; $('heading').textContent = TITLES[name];
   const date = new Date().toLocaleDateString('en-GB', name === 'month' ? { month: 'long', year: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'long' });
@@ -103,10 +129,13 @@ function empty(text, buttonText, action) {
 
 async function load() {
   const members = await call('/rest/v1/members?select=dealership_id');
-  if (!members.length) throw new Error('This login is not linked to a dealership yet.');
+  if (!members.length) { screen('setup'); return false; }
   dealershipId = members[0].dealership_id;
   cars = await call(`/rest/v1/cars?dealership_id=eq.${dealershipId}&select=*&order=make`);
-  dealershipName = (await call(`/rest/v1/dealerships?id=eq.${dealershipId}&select=name`))[0]?.name || '';
+  garage = (await call(`/rest/v1/dealerships?id=eq.${dealershipId}&select=*`))[0] || {};
+  dealershipName = garage.name || '';
+  for (const key of ['name', 'contact_name', 'phone', 'mobile', 'address', 'postcode']) $('garageForm').elements[key].value = garage[key] || '';
+  $('motorunNumber').textContent = garage.motorun_number || 'Not connected yet. Motorun will set this up for you.';
   const leads = await call(`/rest/v1/leads?dealership_id=eq.${dealershipId}&status=neq.done&select=*&order=created_at.desc&limit=100`);
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
   const tomorrow = new Date(midnight); tomorrow.setDate(tomorrow.getDate() + 1);
@@ -115,9 +144,10 @@ async function load() {
     call(`${base}&created_at=gte.${midnight.toISOString()}&select=kind,status`),
     call(`${base}&viewing_at=gte.${midnight.toISOString()}&viewing_at=lt.${tomorrow.toISOString()}&select=*&order=viewing_at`),
   ]);
-  $('login').hidden = true; $('app').hidden = false;
+  screen('app');
   $('list').replaceChildren(...(leads.length ? leads.map(card) : [empty('No open leads. New enquiries and calls will show here.', 'Add a call', () => openForm('call'))]));
   renderToday(leads, todays, viewings); renderStock(); renderMonth(); show(tab);
+  return true;
 }
 
 function tiles(items) {
@@ -249,15 +279,42 @@ $('carForm').onsubmit = run(async (e) => {
   await load(); carForm(false); window.scrollTo(0, 0); toast('Car saved');
 });
 
+async function enter() { tab = 'today'; if (await load()) welcome(); }
 $('login').onsubmit = run(async (e) => {
-  const body = JSON.stringify(Object.fromEntries(new FormData(e.target)));
   token = null;
-  const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
-    method: 'POST', headers: { apikey: SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' }, body });
-  if (!res.ok) throw new Error('Wrong email or password.');
-  token = (await res.json()).access_token; sessionStorage.setItem('token', token);
-  e.target.reset(); await load(); show('today'); welcome();
+  const { ok, data } = await auth('token?grant_type=password', Object.fromEntries(new FormData(e.target)));
+  if (!ok) throw new Error('Wrong email or password.');
+  keep(data); e.target.reset(); await enter();
 });
+$('register').onsubmit = run(async (e) => {
+  const { email, password, again } = Object.fromEntries(new FormData(e.target));
+  if (password !== again) throw new Error('The two passwords do not match.');
+  token = null;
+  const { ok, data } = await auth('signup', { email, password });
+  if (!ok) throw new Error(data.error_code === 'user_already_exists' ? 'That email already has an account. Sign in instead.'
+    : data.error_code === 'weak_password' ? 'Please choose a stronger password.'
+    : 'We could not create that account. Please contact Motorun.');
+  if (!data.access_token) throw new Error('Account created but not switched on yet. Please contact Motorun.');
+  keep(data); e.target.reset(); await enter();
+});
+$('setup').onsubmit = run(async (e) => {
+  await call('/rest/v1/rpc/register_dealership', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+  e.target.reset(); history.replaceState(null, '', location.pathname); await enter();
+});
+$('toRegister').onclick = () => screen('register');
+$('toLogin').onclick = () => screen('login');
+$('setupOut').onclick = () => { signedOut(); location.reload(); };
+$('garageForm').onsubmit = run(async (e) => {
+  await call(`/rest/v1/dealerships?id=eq.${dealershipId}`, { method: 'PATCH', body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+  await load(); toast('Details saved');
+});
+$('passwordForm').onsubmit = run(async (e) => {
+  await call('/auth/v1/user', { method: 'PUT', body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+  e.target.reset(); toast('Password changed');
+});
+// An invite link looks like: your-site/?invite=CODE
+const invite = new URLSearchParams(location.search).get('invite');
+if (invite) { $('setup').elements.p_code.value = invite; if (!token) screen('register'); }
 function openForm(k) {
   kind = k; $('add').reset(); carOptions($('add').elements.car_id);
   $('addTitle').textContent = k === 'call' ? 'Add call' : 'Paste message';
