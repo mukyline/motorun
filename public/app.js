@@ -35,7 +35,7 @@ function welcome() {
   $('welcomeText').textContent = dealershipName ? `Welcome, ${dealershipName}` : 'Welcome';
   box.hidden = false;
   box.onclick = () => { box.hidden = true; };
-  clearTimeout(welcomeTimer); welcomeTimer = setTimeout(box.onclick, 3500);
+  clearTimeout(welcomeTimer); welcomeTimer = setTimeout(box.onclick, 4400);
 }
 const run = (fn) => async (event) => {
   event?.preventDefault(); $('error').textContent = '';
