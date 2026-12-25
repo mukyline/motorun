@@ -2,98 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moto Run</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
-<style>
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:#f6f6f4;color:#161616;font:15px/1.55 Inter,system-ui,sans-serif}
-h1,h2,.logo,.tile b,.price{font-family:'Space Grotesk',Inter,sans-serif;letter-spacing:-.02em}
-h1{margin:0;font-size:32px;line-height:1.2}h2{margin:28px 0 12px;font-size:19px}p{margin:0;overflow-wrap:anywhere}
-a{color:#1d4ed8}
-.logo{font-size:25px;font-weight:700}.logo span{color:#1d4ed8}
-button,input,select,textarea{font:inherit;color:inherit;min-height:46px;border-radius:10px;border:1px solid #d6d6d1;padding:9px 14px;background:#fff}
-input,select,textarea{width:100%}
-button{cursor:pointer;font-weight:600}button:hover{border-color:#161616}button:disabled{opacity:.5;cursor:wait}
-:focus-visible{outline:3px solid #93b4ff;outline-offset:2px}
-.primary{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.primary:hover{background:#1e3fae;border-color:#1e3fae}
-.row{display:flex;gap:10px;flex-wrap:wrap}.muted{color:#5c5c57;font-size:14px}.flag{color:#8a3b00;font-weight:600;font-size:14px}
-.card{background:#fff;border:1px solid #e6e6e2;border-radius:16px;padding:20px}
-
-.auth{max-width:420px;margin:6vh auto;padding:32px;display:flex;flex-direction:column;gap:16px}.link{border:0;background:none;color:#1d4ed8}
-#settings form{max-width:720px}
-label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:500;color:#44443f}label>*{color:#161616;font-size:15px;font-weight:400}
-
-#app{display:flex;min-height:100vh}
-nav{flex:0 0 230px;background:#fff;border-right:1px solid #e6e6e2;padding:28px 16px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
-nav .logo{padding:0 12px 24px}
-nav button{border:0;text-align:left;font-weight:500}nav button:hover{background:#f1f1ee}
-nav button[aria-current=page]{background:#161616;color:#fff}
-#signout{margin-top:auto;color:#5c5c57}
-main{flex:1;min-width:0;max-width:1040px;padding:36px}
-header{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;margin-bottom:24px}
-
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
-.tile{text-align:left;padding:18px 20px;font-weight:400;background:#fff;border:1px solid #e6e6e2;border-radius:16px;color:#5c5c57;font-size:13px}
-.tile b{display:block;font-size:34px;color:#161616;line-height:1.3}.tile.alert b{color:#b45309}
-.list{display:flex;flex-direction:column;gap:12px}
-.item{display:flex;flex-direction:column;gap:10px}
-.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
-.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:#eef0f4;color:#374151;white-space:nowrap}
-.badge.available,.badge.blue{background:#e8efff;color:#1e3fae}.badge.reserved,.badge.preparing,.badge.amber{background:#fdf0dc;color:#8a3b00}.badge.sold{background:#e3f4e8;color:#17653a}
-.message{background:#f6f6f4;border-radius:10px;padding:12px 14px;white-space:pre-wrap}
-.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
-.wide{grid-column:1/-1}
-form h2{margin:0}fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:0 0 10px}
-.form{display:flex;flex-direction:column;gap:22px;margin-bottom:14px;max-width:720px}
-details summary{cursor:pointer;color:#5c5c57;font-size:13px}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;background:#f6f6f4;padding:12px;border-radius:8px}
-
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
-.car{padding:0;overflow:hidden;display:flex;flex-direction:column}
-.car img,.nophoto{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#ececE8}
-.nophoto{display:flex;align-items:center;justify-content:center;color:#6b6b65;font-size:13px}
-.car .body{padding:16px;display:flex;flex-direction:column;gap:8px;flex:1}.price{font-size:23px;font-weight:700}
-.car button{margin-top:auto}
-.empty{text-align:center;padding:40px 20px;display:flex;flex-direction:column;align-items:center;gap:12px}
-
-#error,#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:12px 20px;border-radius:12px;font-weight:600;width:max-content;max-width:90vw;z-index:2}
-#error{background:#8a1c1c;color:#fff}#toast{background:#161616;color:#fff}#error:empty,#toast:empty{display:none}
-
-#welcome{--w:min(680px,94vw);position:fixed;inset:0;z-index:5;background:radial-gradient(ellipse at 50% 55%,#232a3a 0,#07080b 70%);color:#fff;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;animation:leave .5s 3.9s forwards}
-#welcome .road{position:relative;width:100%;height:calc(var(--w)*.32);background:linear-gradient(transparent 82%,#15171d 82%,#07080b)}
-#welcome .road::after{content:'';position:absolute;left:0;right:0;bottom:3%;height:3px;background:repeating-linear-gradient(90deg,#8a90a0 0 90px,transparent 90px 200px);opacity:.5;animation:lane .22s linear infinite}
-#welcome svg{position:absolute;left:0;bottom:4%;width:var(--w);overflow:visible;animation:drive 2.5s linear both}
-#welcome .wheel{animation:spin .3s linear infinite;transform-box:fill-box;transform-origin:center}
-#welcome h2{margin:40px 20px 0;font-size:clamp(30px,7vw,58px);text-align:center;line-height:1.15;animation:rise .7s 1.7s both}
-@keyframes drive{0%{transform:translateX(calc(-1.3*var(--w)));animation-timing-function:cubic-bezier(.15,.7,.3,1)}45%{transform:translateX(calc(50vw - var(--w)/2 - 20px))}62%{transform:translateX(calc(50vw - var(--w)/2 + 20px));animation-timing-function:cubic-bezier(.7,0,.9,.4)}100%{transform:translateX(calc(100vw + var(--w)*.4))}}
-@keyframes lane{to{background-position:-200px 0}}
-@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes rise{from{opacity:0;transform:translateY(20px)}}
-@keyframes leave{to{opacity:0;visibility:hidden}}
-@media(prefers-reduced-motion:reduce){#welcome .road{display:none}#welcome h2{animation:none}}
-@media(max-width:720px){
-  #app{display:block}
-  nav{position:static;height:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid #e6e6e2;padding:14px 12px}
-  nav .logo{width:100%;padding:0 4px 10px}nav button{padding:8px 10px;font-size:14px}
-  #signout{margin:0 0 0 auto}
-  main{padding:20px 14px 90px}h1{font-size:27px}
-  .tiles{grid-template-columns:1fr 1fr}
-}
-</style>
+<title>Global Motor Imports</title>
+<meta name="description" content="Stock, enquiries and sales for Global Motor Imports Ltd.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="Global Motor Imports Ltd">
+<meta property="og:description" content="Sign in to see stock and sales.">
+<meta property="og:image" content="https://globalmotorimports-ltd.vercel.app/1798220486711_image.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23000' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23d5131d' d='M11 7h6L9 25H3zM21 7h6l-8 18h-6z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,400..800;1,62..125,400..800&display=swap">
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
+<svg id="cut" aria-hidden="true"><filter id="cutout" color-interpolation-filters="sRGB"><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  1.4 1.4 1.4 0 -.06"/></filter></svg>
+<canvas id="globe" aria-hidden="true"></canvas>
 <form id="login" class="card auth">
-  <div class="logo">motorun<span>.</span></div>
-  <p class="muted">Sign in to your dealership.</p>
+  <div class="brand logo3d" role="img" aria-label="Global Motor Imports Ltd"></div>
+  <p class="muted">Sign in to see stock and sales.</p>
   <label>Email <input name="email" type="email" required autocomplete="username"></label>
   <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
   <button class="primary">Sign in</button>
   <button type="button" class="link" id="toRegister">New garage? Create your account</button>
-  <p class="muted">Forgotten your password? Contact Motorun.</p>
+  <p class="muted">Forgotten your password? Contact Global Motor Imports.</p>
 </form>
 
 <form id="register" class="card auth" hidden>
-  <div class="logo">motorun<span>.</span></div>
+  <div class="brand logo3d" role="img" aria-label="Global Motor Imports Ltd"></div>
   <p class="muted">Step 1 of 2: create your login. You will need your invite code next.</p>
   <label>Your email <input name="email" type="email" required autocomplete="username"></label>
   <label>Choose a password (at least 8 characters) <input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
@@ -103,7 +36,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;backgrou
 </form>
 
 <form id="setup" class="card auth" hidden>
-  <div class="logo">motorun<span>.</span></div>
+  <div class="brand logo3d" role="img" aria-label="Global Motor Imports Ltd"></div>
   <p class="muted">Step 2 of 2: tell us about your garage.</p>
   <label>Invite code <input name="p_code" required autocomplete="off"></label>
   <label>Garage name <input name="p_name" required placeholder="e.g. Syston Cars"></label>
@@ -116,50 +49,20 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;backgrou
   <button type="button" class="link" id="setupOut">Sign out</button>
 </form>
 <div id="welcome" hidden>
-  <div class="road">
-    <svg viewBox="0 0 640 200" aria-hidden="true">
-      <defs>
-        <linearGradient id="paint" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9db8ff"/><stop offset=".28" stop-color="#3566e0"/><stop offset=".48" stop-color="#8fb0ff"/><stop offset=".56" stop-color="#244cb8"/><stop offset="1" stop-color="#0b1b4a"/></linearGradient>
-        <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7f93ad"/><stop offset=".35" stop-color="#1b2533"/><stop offset=".6" stop-color="#3d4c62"/><stop offset="1" stop-color="#0c1118"/></linearGradient>
-        <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#8d949f"/><stop offset="1" stop-color="#e4e7ec"/></linearGradient>
-        <linearGradient id="beam"><stop offset="0" stop-color="#fff6d6" stop-opacity=".75"/><stop offset="1" stop-color="#fff6d6" stop-opacity="0"/></linearGradient>
-        <linearGradient id="trail"><stop offset="0" stop-color="#ff2d2d" stop-opacity="0"/><stop offset="1" stop-color="#ff2d2d" stop-opacity=".85"/></linearGradient>
-        <radialGradient id="shadow"><stop offset="0" stop-color="#000" stop-opacity=".85"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
-      </defs>
-      <ellipse cx="322" cy="186" rx="310" ry="13" fill="url(#shadow)"/>
-      <path d="M-180 99h220v6h-220z" fill="url(#trail)"/>
-      <path d="M604 116L860 96v78L604 128z" fill="url(#beam)"/>
-      <path fill="url(#paint)" d="M30 150C24 134 24 112 36 98c10-9 40-14 88-18C170 52 214 30 284 28c62-2 108 8 150 34l30 20c62 6 112 14 138 30 14 9 18 24 14 40-2 7-10 10-20 10h-47a45 45 0 0 0-90 0H183a45 45 0 0 0-90 0H48c-10 0-15-4-18-12z"/>
-      <path fill="#07090d" d="M93 162a45 45 0 0 1 90 0zm366 0a45 45 0 0 1 90 0z"/>
-      <path fill="url(#glass)" d="M150 79c40-27 78-41 134-43 22 0 40 1 52 3l5 43-190 2zM350 40c30 5 54 13 78 28l22 15-102 1z"/>
-      <path fill="none" stroke="#c6d6ff" stroke-width="2.5" stroke-linecap="round" d="M44 104c130-14 380-14 540 12"/>
-      <path fill="none" stroke="#0b1b4a" stroke-opacity=".7" stroke-width="1.5" d="M243 84c-8 22-8 52 2 74M345 84c6 24 6 52-2 74M186 160h270"/>
-      <path fill="#0a1230" d="M184 160h272l-4 9H188z"/>
-      <path stroke="#e8eeff" stroke-width="5" stroke-linecap="round" d="M262 98h22M362 98h22"/>
-      <path fill="#14255c" d="M434 76q14-10 24 0l-2 10h-20z"/>
-      <path fill="#fffbe8" d="M574 111q22 5 30 17l-24-2z"/>
-      <path fill="#ff3b30" d="M32 102l30-3-4 11-28 3z"/>
-      <circle cx="138" cy="150" r="38" fill="#0b0c0f"/><circle cx="138" cy="150" r="35" fill="none" stroke="#23262d" stroke-width="2"/>
-      <circle cx="138" cy="150" r="27" fill="url(#rim)"/><circle cx="138" cy="150" r="23" fill="#17191e"/>
-      <circle cx="138" cy="150" r="17" fill="#555b66"/><path d="M144 135a16 16 0 0 1 10 12l-8 2a9 9 0 0 0-5-7z" fill="#d23b2f"/>
-      <g class="wheel" fill="url(#rim)"><circle cx="138" cy="150" r="24" fill="none" stroke="url(#rim)" stroke-width="2"/><path transform="rotate(0 138 150)" d="M134 146L136 122h4L142 146z"/><path transform="rotate(45 138 150)" d="M134 146L136 122h4L142 146z"/><path transform="rotate(90 138 150)" d="M134 146L136 122h4L142 146z"/><path transform="rotate(135 138 150)" d="M134 146L136 122h4L142 146z"/><path transform="rotate(180 138 150)" d="M134 146L136 122h4L142 146z"/><path transform="rotate(225 138 150)" d="M134 146L136 122h4L142 146z"/><path transform="rotate(270 138 150)" d="M134 146L136 122h4L142 146z"/><path transform="rotate(315 138 150)" d="M134 146L136 122h4L142 146z"/><circle cx="138" cy="150" r="7"/><circle cx="138" cy="150" r="2.5" fill="#1d4ed8"/></g>
-      <circle cx="504" cy="150" r="38" fill="#0b0c0f"/><circle cx="504" cy="150" r="35" fill="none" stroke="#23262d" stroke-width="2"/>
-      <circle cx="504" cy="150" r="27" fill="url(#rim)"/><circle cx="504" cy="150" r="23" fill="#17191e"/>
-      <circle cx="504" cy="150" r="17" fill="#555b66"/><path d="M510 135a16 16 0 0 1 10 12l-8 2a9 9 0 0 0-5-7z" fill="#d23b2f"/>
-      <g class="wheel" fill="url(#rim)"><circle cx="504" cy="150" r="24" fill="none" stroke="url(#rim)" stroke-width="2"/><path transform="rotate(0 504 150)" d="M500 146L502 122h4L508 146z"/><path transform="rotate(45 504 150)" d="M500 146L502 122h4L508 146z"/><path transform="rotate(90 504 150)" d="M500 146L502 122h4L508 146z"/><path transform="rotate(135 504 150)" d="M500 146L502 122h4L508 146z"/><path transform="rotate(180 504 150)" d="M500 146L502 122h4L508 146z"/><path transform="rotate(225 504 150)" d="M500 146L502 122h4L508 146z"/><path transform="rotate(270 504 150)" d="M500 146L502 122h4L508 146z"/><path transform="rotate(315 504 150)" d="M500 146L502 122h4L508 146z"/><circle cx="504" cy="150" r="7"/><circle cx="504" cy="150" r="2.5" fill="#1d4ed8"/></g>
-    </svg>
-  </div>
+  <div class="floor" aria-hidden="true"></div>
+  <div class="stage" aria-hidden="true"><div class="part p0"></div><div class="part p1"></div><div class="part p2"></div></div>
   <h2 id="welcomeText" role="status"></h2>
 </div>
 <p id="error" role="alert"></p><p id="toast" role="status"></p>
 
 <div id="app" hidden>
   <nav aria-label="Sections">
-    <div class="logo">motorun<span>.</span></div>
+    <div class="brand" role="img" aria-label="Global Motor Imports Ltd"></div>
     <button data-tab="today">Today</button>
     <button data-tab="leads">Leads</button>
     <button data-tab="stock">Stock</button>
     <button data-tab="month">This month</button>
+    <button data-tab="price">Price Agent</button>
     <button data-tab="settings">Settings</button>
     <button id="signout">Sign out</button>
   </nav>
@@ -220,6 +123,36 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;backgrou
 
     <section id="month" hidden></section>
 
+    <section id="price" hidden>
+      <form id="priceForm" class="card form">
+        <div class="agent"><span class="spark" aria-hidden="true"></span><div><h2>Price Agent</h2>
+          <p class="muted">Tell it about the car. It finds similar cars for sale, suggests a price that should sell quickly, and works out your profit.</p></div></div>
+        <fieldset><legend>The car</legend><div class="fields">
+          <label class="wide">Pick from your stock (optional) <select name="car"></select></label>
+          <label>Make <input name="make" placeholder="e.g. Mercedes"></label>
+          <label>Model <input name="model" placeholder="e.g. A-Class"></label>
+          <label>Year <input name="year" type="number" min="1990" max="2100"></label>
+          <label>Fuel <select name="fuel"><option value="">Any</option><option>Petrol</option><option>Diesel</option><option>Hybrid</option><option>Electric</option></select></label>
+          <label>Gearbox <select name="gearbox"><option value="">Any</option><option>Automatic</option><option>Manual</option></select></label>
+          <label>Its mileage <input name="mileage" type="number" min="0"></label>
+          <label>Search cars up to (miles) <input name="maxMiles" type="number" min="0" placeholder="Twice its mileage"></label>
+        </div></fieldset>
+        <fieldset><legend>Your costs</legend><div class="fields">
+          <label>What you paid (£) <input name="bought" type="number" min="0" step="0.01" required></label>
+          <label>Preparation (£) <input name="prep" type="number" min="0" step="0.01"></label>
+          <label>Other: warranty, advertising (£) <input name="other" type="number" min="0" step="0.01"></label>
+          <label>Price below the cheapest (£) <input name="undercut" type="number" min="0" value="200"></label>
+        </div></fieldset>
+        <div class="row"><button type="button" id="askAgent" class="primary">Ask the Price Agent</button></div>
+        <ol id="agentSteps" class="steps" hidden></ol>
+        <details><summary>Or paste prices yourself</summary>
+          <label>Prices of similar adverts, one per line <textarea name="prices" rows="5" placeholder="5495&#10;5795&#10;5850"></textarea></label>
+          <div class="row" style="margin-top:10px"><button>Work out the price from these</button></div>
+        </details>
+      </form>
+      <div id="priceResult"></div>
+    </section>
+
     <section id="settings" hidden>
       <form id="garageForm" class="card form">
         <h2>Your garage</h2>
@@ -231,7 +164,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;backgrou
           <label>Address <input name="address"></label>
           <label>Postcode <input name="postcode"></label>
         </div>
-        <div><strong>Your Moto Run number</strong><div id="motorunNumber" class="muted"></div></div>
+        <div><strong>Your Global Motor Imports number</strong><div id="garageNumber" class="muted"></div></div>
         <div class="row"><button class="primary">Save details</button></div>
       </form>
       <form id="passwordForm" class="card form">
@@ -243,5 +176,6 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;backgrou
   </main>
 </div>
 <script type="module" src="app.js"></script>
+<script type="module" src="scene.js"></script>
 </body>
 </html>
