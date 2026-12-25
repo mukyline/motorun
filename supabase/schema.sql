@@ -1,4 +1,4 @@
--- Moto Run leads inbox. Paste into the Supabase SQL Editor and run once.
+-- Global Motor Imports. Paste into the Supabase SQL Editor and run once.
 create table dealerships (
   id uuid primary key default gen_random_uuid(),
   name text not null,
