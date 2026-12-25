@@ -1,10 +1,11 @@
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js';
 import { manualLead } from './parse.js';
+import { readPrices, priceCheck } from './pricing.js';
 
 const $ = (id) => document.getElementById(id);
 let token = sessionStorage.getItem('token');
-let cars = [], garage = {}, dealershipName = '', dealershipId = null, kind = 'paste', tab = 'today', editing = null;
-const TITLES = { today: 'Today', leads: 'Leads', stock: 'Stock', month: 'This month', settings: 'Settings' };
+let partner = false, cars = [], garage = {}, dealershipName = '', dealershipId = null, kind = 'paste', tab = 'today', editing = null;
+const TITLES = { today: 'Today', leads: 'Leads', stock: 'Stock', month: 'This month', price: 'Price Agent', settings: 'Settings' };
 const STATUS = { available: 'Available', preparing: 'In preparation', reserved: 'Reserved', sold: 'Sold' };
 const money = (n) => '£' + Number(n).toLocaleString('en-GB', { maximumFractionDigits: 2 });
 const day = (d) => new Date(d).toLocaleDateString('en-CA'); // YYYY-MM-DD, local time
@@ -47,6 +48,7 @@ async function renew() {
 }
 function signedOut() { token = null; sessionStorage.removeItem('token'); sessionStorage.removeItem('refresh'); screen('login'); }
 function show(name) {
+  if (partner && name !== 'month') name = 'stock';
   tab = name; $('heading').textContent = TITLES[name];
   const date = new Date().toLocaleDateString('en-GB', name === 'month' ? { month: 'long', year: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'long' });
   $('subheading').textContent = [dealershipName, date].filter(Boolean).join(' · ');
@@ -58,7 +60,7 @@ function toast(text) { $('toast').textContent = text; clearTimeout(toastTimer); 
 let welcomeTimer;
 function welcome() {
   const box = $('welcome');
-  $('welcomeText').textContent = dealershipName ? `Welcome, ${dealershipName}` : 'Welcome';
+  $('welcomeText').textContent = 'Welcome back';
   box.hidden = false;
   box.onclick = () => { box.hidden = true; };
   clearTimeout(welcomeTimer); welcomeTimer = setTimeout(box.onclick, 4400);
@@ -128,14 +130,22 @@ function empty(text, buttonText, action) {
 }
 
 async function load() {
-  const members = await call('/rest/v1/members?select=dealership_id');
+  const members = await call('/rest/v1/members?select=dealership_id,role');
   if (!members.length) { screen('setup'); return false; }
   dealershipId = members[0].dealership_id;
+  partner = members[0].role === 'partner';
+  document.body.classList.toggle('partner', partner);
   cars = await call(`/rest/v1/cars?dealership_id=eq.${dealershipId}&select=*&order=make`);
+  if (partner) {
+    // Partners can look at stock and profit, but not change anything and not see customers.
+    dealershipName = (await call(`/rest/v1/dealerships?id=eq.${dealershipId}&select=name`))[0]?.name || '';
+    screen('app'); renderStock(); renderMonth(); tab = 'stock'; show('stock');
+    return true;
+  }
   garage = (await call(`/rest/v1/dealerships?id=eq.${dealershipId}&select=*`))[0] || {};
   dealershipName = garage.name || '';
   for (const key of ['name', 'contact_name', 'phone', 'mobile', 'address', 'postcode']) $('garageForm').elements[key].value = garage[key] || '';
-  $('motorunNumber').textContent = garage.motorun_number || 'Not connected yet. Motorun will set this up for you.';
+  $('garageNumber').textContent = garage.motorun_number || 'Not connected yet. We will set this up for you.';
   const leads = await call(`/rest/v1/leads?dealership_id=eq.${dealershipId}&status=neq.done&select=*&order=created_at.desc&limit=100`);
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
   const tomorrow = new Date(midnight); tomorrow.setDate(tomorrow.getDate() + 1);
@@ -146,7 +156,7 @@ async function load() {
   ]);
   screen('app');
   $('list').replaceChildren(...(leads.length ? leads.map(card) : [empty('No open leads. New enquiries and calls will show here.', 'Add a call', () => openForm('call'))]));
-  renderToday(leads, todays, viewings); renderStock(); renderMonth(); show(tab);
+  renderToday(leads, todays, viewings); renderStock(); renderMonth(); fillPriceCars(); show(tab);
   return true;
 }
 
@@ -193,13 +203,14 @@ function carCard(c) {
   const shown = c.status === 'sold' ? c.sale_price : c.price;
   body.append(top, el('div', c.mileage != null ? `${c.mileage.toLocaleString('en-GB')} miles` : 'Mileage not added', 'muted'),
     el('div', shown != null ? money(shown) : 'No price yet', shown != null ? 'price' : 'muted'));
-  const edit = el('button', 'Edit'); edit.onclick = () => openCar(c); body.append(edit); a.append(body);
+  if (!partner) { const edit = el('button', 'Edit'); edit.onclick = () => openCar(c); body.append(edit); }
+  a.append(body);
   return a;
 }
 
 function renderStock() {
   const order = [...cars].sort((a, b) => (a.status === 'sold') - (b.status === 'sold'));
-  $('carList').replaceChildren(...(order.length ? order.map(carCard) : [empty('No cars yet. Add your first one.', 'Add car', () => openCar())]));
+  $('carList').replaceChildren(...(order.length ? order.map(carCard) : [partner ? empty('No cars for sale right now.') : empty('No cars yet. Add your first one.', 'Add car', () => openCar())]));
 }
 
 function renderMonth() {
@@ -255,6 +266,66 @@ async function shrink(file) {
   return canvas.toDataURL('image/jpeg', 0.72);
 }
 
+function fillPriceCars() {
+  const select = $('priceForm').elements.car, keep = select.value;
+  select.replaceChildren(new Option('Not in stock yet', ''), ...cars.filter((c) => c.status !== 'sold').map((c) => new Option(carName(c), c.id)));
+  select.value = keep;
+}
+$('priceForm').elements.car.onchange = (e) => {
+  const c = cars.find((x) => x.id === e.target.value); if (!c) return;
+  const f = $('priceForm').elements;
+  f.make.value = c.make; f.model.value = c.model; f.year.value = c.year; f.mileage.value = c.mileage ?? '';
+  f.maxMiles.value = c.mileage ? c.mileage * 2 : ''; f.bought.value = c.purchase_price ?? ''; f.prep.value = c.prep_cost || '';
+};
+$('priceForm').elements.mileage.oninput = (e) => { const f = $('priceForm').elements; if (e.target.value) f.maxMiles.value = Number(e.target.value) * 2; };
+
+function showResult(v, r) {
+  const out = $('priceResult');
+  if (r.error) { out.replaceChildren(el('p', r.error, 'flag')); return; }
+  const box = el('article', null, 'card item');
+  box.append(el('div', 'Price Agent suggests', 'muted'), el('h2', `${money(r.suggested)} for a quick sale`),
+    el('div', `Profit ${money(r.profit)} (${r.margin}% of the sale price) after ${money(r.spent)} of costs.`, r.profit < 0 ? 'flag' : 'muted'),
+    el('div', `Based on ${r.count} adverts: cheapest ${money(r.lowest)}, middle ${money(r.middle)}, highest ${money(r.highest)}. At the middle price your profit would be ${money(r.atMiddle.profit)}, but it may sell slower.`, 'muted'),
+    ...r.warnings.map((w) => el('p', w, 'flag')),
+    el('p', 'Take off anything not counted above, such as finance, VAT and your own time. These are advertised prices, not what cars actually sold for.', 'muted'));
+  const car = cars.find((c) => c.id === v.car);
+  if (car) {
+    const b = el('button', 'Use as asking price', 'primary');
+    b.onclick = run(async () => { await call(`/rest/v1/cars?id=eq.${car.id}`, { method: 'PATCH', body: JSON.stringify({ price: r.suggested }) }); await load(); toast('Asking price saved'); });
+    box.append(b);
+  }
+  out.replaceChildren(box);
+}
+function compute(prices) {
+  const v = Object.fromEntries(new FormData($('priceForm'))), n = (x) => Number(x) || 0;
+  showResult(v, priceCheck(prices, { bought: n(v.bought), prep: n(v.prep), other: n(v.other) }, n(v.undercut)));
+}
+$('priceForm').onsubmit = run(async () => compute(readPrices($('priceForm').elements.prices.value)));
+
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+$('askAgent').onclick = run(async () => {
+  const f = $('priceForm'), v = Object.fromEntries(new FormData(f));
+  const steps = $('agentSteps'); steps.hidden = false; steps.replaceChildren(); $('priceResult').replaceChildren();
+  const step = (text, state = 'doing') => { const li = el('li', text, state); steps.append(li); return li; };
+  const finish = (li, text, state) => { li.textContent = text; li.className = state; };
+  if (!f.reportValidity()) return;
+  if (!v.make.trim() || !v.model.trim()) { step('Add the make and model first.', 'bad'); return; }
+  const first = step(`Looking for ${[v.year, v.make, v.model, v.fuel, v.gearbox].filter(Boolean).join(' ')}${v.maxMiles ? ` up to ${Number(v.maxMiles).toLocaleString('en-GB')} miles` : ''}…`);
+  let data;
+  try {
+    const res = await fetch('/api/market', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ make: v.make, model: v.model, year: v.year, fuel: v.fuel, gearbox: v.gearbox, maxMiles: v.maxMiles }) });
+    if (res.status === 404) { f.querySelector('details').open = true; throw new Error('Automatic search is not connected yet. Paste prices of similar adverts below instead.'); }
+    data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'No answer.');
+  } catch (e) { finish(first, e.message, 'bad'); return; }
+  finish(first, `Found ${data.found} cars for sale. ${data.adverts.length} match yours.`, 'ok');
+  if (data.adverts.length < 3) { step('Not enough close matches to give a safe price. Try leaving fuel or gearbox on Any, or paste prices below.', 'bad'); return; }
+  await pause(500);
+  f.elements.prices.value = data.adverts.map((a) => `£${a.price}${a.miles ? ` · ${a.miles} miles` : ''}`).join('\n');
+  const last = step('Working out the price and your profit…'); await pause(600);
+  compute(data.adverts.map((a) => a.price)); finish(last, 'Done. The adverts it used are listed under "Or paste prices yourself".', 'ok');
+});
 for (const b of document.querySelectorAll('nav [data-tab]')) b.onclick = () => show(b.dataset.tab);
 $('signout').onclick = () => { signedOut(); location.reload(); };
 $('addCar').onclick = () => openCar();
@@ -293,8 +364,8 @@ $('register').onsubmit = run(async (e) => {
   const { ok, data } = await auth('signup', { email, password });
   if (!ok) throw new Error(data.error_code === 'user_already_exists' ? 'That email already has an account. Sign in instead.'
     : data.error_code === 'weak_password' ? 'Please choose a stronger password.'
-    : 'We could not create that account. Please contact Motorun.');
-  if (!data.access_token) throw new Error('Account created but not switched on yet. Please contact Motorun.');
+    : 'We could not create that account. Please contact Global Motor Imports.');
+  if (!data.access_token) throw new Error('Account created but not switched on yet. Please contact Global Motor Imports.');
   keep(data); e.target.reset(); await enter();
 });
 $('setup').onsubmit = run(async (e) => {
