@@ -70,7 +70,25 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 monospace;backgrou
 .car img,.nophoto{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px 6px 0 0;background:radial-gradient(ellipse at 50% 90%,#3a3d42,#0d0e0f 65%)}
 .nophoto{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
 .car .body{padding:16px;display:flex;flex-direction:column;gap:8px;flex:1;transform-style:preserve-3d}.price{font-size:23px}
-.car button{margin-top:auto}
+.car .row{margin-top:auto;padding-top:4px}.car .row button:first-child{flex:1}.car,.sale{cursor:pointer}.sale:hover{border-color:#666a70}
+.years{margin-bottom:12px}
+.months{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.months button{display:flex;flex-direction:column;align-items:flex-start;padding:11px 14px;box-shadow:var(--slab)}
+.months span{font-size:13px;font-weight:400;color:var(--muted)}.months .has span{color:#8fe3b0}
+.months button:disabled{opacity:.45;cursor:default}
+.years [aria-pressed=true],.months [aria-pressed=true]{background:linear-gradient(#dc1a24,#b30d16);border-color:#ff8f92;color:#fff}.months [aria-pressed=true] span{color:#fff}
+.cost{display:grid;grid-template-columns:1fr 130px auto;gap:10px;margin-bottom:10px}
+
+/* Price breakdown, opened from a car. */
+#breakdown{width:min(480px,calc(100vw - 28px));max-height:88vh;overflow:auto;color:var(--text);padding:26px;margin:auto;box-shadow:var(--slab),0 40px 90px #000}
+#breakdown::backdrop{background:rgba(0,0,0,.78)}
+#breakdown[open]{animation:tip .35s cubic-bezier(.2,.75,.2,1)}
+@keyframes tip{from{opacity:0;transform:perspective(1000px) rotateX(-28deg) translateY(40px)}}
+#breakdown h2{margin:0;font-size:20px}#breakdown dl{margin:18px 0 14px}#breakdown .row{margin-top:18px}
+#breakdown dl div{display:flex;justify-content:space-between;gap:18px;padding:10px 0;border-bottom:1px solid var(--line)}
+#breakdown dt{color:var(--silver);overflow-wrap:anywhere}#breakdown dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+#breakdown .total{border-bottom:2px solid #666a70}#breakdown .total dt,#breakdown .total dd{color:#fff;font-weight:800;font-size:17px}
+#breakdown .profit dd{color:#8fe3b0}#breakdown .loss dd{color:var(--lamp)}
 .empty{text-align:center;padding:40px 20px;display:flex;flex-direction:column;align-items:center;gap:12px}
 
 #error,#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:12px 20px;border-radius:5px;font-weight:600;width:max-content;max-width:90vw;z-index:9}
@@ -108,6 +126,7 @@ body.partner nav button:not(#signout):not([data-tab=stock]):not([data-tab=month]
   nav button[aria-current=page]{padding-left:38px}nav button[aria-current=page]::before{left:9px}
   #signout{margin:0 0 0 auto}
   main{padding:22px 14px 90px}h1{font-size:28px}
+  .months{grid-template-columns:repeat(3,1fr);gap:9px}.months button{padding:9px 10px;font-size:14px}.cost{grid-template-columns:1fr 92px auto}.cost button{padding:9px 10px}
   .tiles{grid-template-columns:1fr 1fr}.tile b{font-size:26px}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}#welcome,#welcome *{animation-duration:.01s!important;animation-delay:0s!important}#welcome{animation:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}#breakdown{animation:none!important}#welcome,#welcome *{animation-duration:.01s!important;animation-delay:0s!important}#welcome{animation:none!important}}
