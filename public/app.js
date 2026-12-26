@@ -204,7 +204,7 @@ function carCard(c) {
   body.append(top, el('div', c.mileage != null ? `${c.mileage.toLocaleString('en-GB')} miles` : 'Mileage not added', 'muted'),
     el('div', shown != null ? money(shown) : 'No price yet', shown != null ? 'price' : 'muted'));
   const row = el('div', null, 'row'); const more = el('button', 'Price breakdown'); more.onclick = () => openBreakdown(c); row.append(more);
-  if (!partner) { const edit = el('button', 'Edit'); edit.onclick = () => openCar(c); row.append(edit); }
+  if (!partner) { const edit = el('button', 'Edit'); edit.onclick = () => openCar(c); const gone = el('button', 'Remove', 'danger'); gone.onclick = () => askRemove(c); row.append(edit, gone); }
   body.append(row); a.onclick = (e) => { if (!e.target.closest('button')) openBreakdown(c); };
   a.append(body);
   return a;
@@ -221,19 +221,66 @@ const totalCost = (c) => Number(c.purchase_price) + Number(c.prep_cost) + extras
 const profit = (c) => Number(c.sale_price) - totalCost(c);
 const longDate = (d) => new Date(d + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
+// Every cost has a place. "General preparation" is the older single preparation figure.
+const COSTS = {
+  'Import and delivery': ['Auction fee', 'Shipping', 'Import duty', 'Import VAT', 'Delivery'],
+  'Paperwork and plates': ['Registration', 'Plate application', 'Licensing', 'MOT', 'IVA test'],
+  Preparation: ['Cleaning', 'Repairs', 'Bodywork', 'Tyres', 'Service', 'General preparation'],
+  Selling: ['Advertising', 'Warranty'],
+};
+function costGroups(c) {
+  const left = extras(c).map((x) => ({ label: x.label, amount: Number(x.amount) }));
+  if (Number(c.prep_cost)) left.push({ label: 'General preparation', amount: Number(c.prep_cost) });
+  const groups = Object.entries(COSTS).map(([name, labels]) => [name, labels.flatMap((l) => left.filter((x) => x.label.toLowerCase() === l.toLowerCase()))]);
+  const other = left.filter((x) => !groups.some(([, items]) => items.includes(x)));
+  return other.length ? [...groups, ['Other', other]] : groups;
+}
+$('costGroups').append(...Object.entries(COSTS).map(([name, labels]) => {
+  const box = el('div'), grid = el('div', null, 'fields small');
+  grid.append(...labels.map((l) => {
+    const label = el('label', l + ' (£)'), i = el('input'); i.type = 'number'; i.min = 0; i.step = 0.01;
+    if (l === 'General preparation') i.name = 'prep_cost'; else i.dataset.cost = l;
+    label.append(i); return label;
+  }));
+  box.append(el('h3', name), grid); return box;
+}));
+
+// Removing a car: asks first, keeps the enquiries, then deletes the car for good.
+function askRemove(c) {
+  const box = $('confirm'), row = el('div', null, 'row'), keep = el('button', 'Keep it'), go = el('button', 'Remove car', 'primary');
+  keep.onclick = () => box.close();
+  go.onclick = run(async () => {
+    box.close();
+    await call(`/rest/v1/leads?car_id=eq.${c.id}`, { method: 'PATCH', body: JSON.stringify({ car_id: null }) });
+    const gone = await call(`/rest/v1/cars?id=eq.${c.id}`, { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+    if (!gone?.length) throw new Error('That car could not be removed. Please try again.');
+    await load(); toast('Car removed');
+  });
+  row.append(keep, go);
+  box.replaceChildren(el('h2', `Remove the ${carName(c)}?`), el('p', c.status === 'sold'
+    ? 'This deletes the car, its costs and its sale, so it will also disappear from Sales by month. You cannot undo this.'
+    : 'This deletes the car and its costs. You cannot undo this.'), el('p', 'Any enquiries about it stay in Leads.', 'muted'), row);
+  box.showModal();
+}
+$('confirm').onclick = (e) => { if (e.target === $('confirm')) e.target.close(); };
+
 function openBreakdown(c) {
   const box = $('breakdown'), known = c.purchase_price != null, sold = c.status === 'sold';
   const list = el('dl');
   const line = (name, value, cls) => { const d = el('div', null, cls); d.append(el('dt', name), el('dd', value)); list.append(d); };
   line('Date bought', c.purchase_date ? longDate(c.purchase_date) : 'Not added yet');
   line('Price paid for the car', known ? money(c.purchase_price) : 'Not added yet');
-  if (Number(c.prep_cost)) line('Preparation', money(c.prep_cost));
-  for (const x of extras(c)) line(x.label, money(x.amount));
+  for (const [name, items] of costGroups(c)) {
+    line(name, items.length ? money(items.reduce((t, x) => t + x.amount, 0)) : 'Nothing added', 'group');
+    for (const x of items) line(x.label, money(x.amount), 'part');
+  }
+  if (known) line('Spent on top of the price', money(totalCost(c) - Number(c.purchase_price)));
   line('Total cost', known ? money(totalCost(c)) : 'Not known yet', 'total');
   if (sold) {
     line('Date sold', c.sold_date ? longDate(c.sold_date) : 'Not added yet');
     line('Sold for', c.sale_price != null ? money(c.sale_price) : 'Not added yet');
     if (known && c.sale_price != null) line(profit(c) < 0 ? 'Loss' : 'Profit', money(Math.abs(profit(c))), profit(c) < 0 ? 'total loss' : 'total profit');
+    if (known && Number(c.sale_price)) line('Profit margin', `${Math.round((profit(c) / c.sale_price) * 1000) / 10}%`);
   } else line('Asking price', c.price != null ? money(c.price) : 'No price yet');
   const top = el('div', null, 'top'); top.append(el('h2', carName(c)), el('span', STATUS[c.status], 'badge ' + c.status));
   const row = el('div', null, 'row'); const close = el('button', 'Close', 'primary'); close.onclick = () => box.close(); row.append(close);
@@ -285,13 +332,14 @@ function renderMonth() {
 // Extra costs in the car form, one row each.
 function costRow({ label = '', amount = '' }) {
   const row = el('div', null, 'cost'), name = el('input'), sum = el('input'), remove = el('button', 'Remove');
-  name.value = label; name.placeholder = 'e.g. Shipping'; name.setAttribute('list', 'costNames'); name.setAttribute('aria-label', 'What the cost was for');
+  name.value = label; name.placeholder = 'e.g. Storage'; name.setAttribute('list', 'costNames'); name.setAttribute('aria-label', 'What the cost was for');
   sum.type = 'number'; sum.min = 0; sum.step = 0.01; sum.value = amount; sum.placeholder = '£'; sum.setAttribute('aria-label', 'Amount in pounds');
   remove.type = 'button'; remove.onclick = () => { row.remove(); costTotal(); };
   row.append(name, sum, remove); $('costRows').append(row);
   return name;
 }
-const readCosts = () => [...$('costRows').children].map((r) => ({ label: r.children[0].value.trim() || 'Other', amount: Number(r.children[1].value) })).filter((x) => x.amount > 0);
+const readCosts = () => [...[...$('carForm').querySelectorAll('[data-cost]')].map((i) => ({ label: i.dataset.cost, amount: Number(i.value) })),
+  ...[...$('costRows').children].map((r) => ({ label: r.children[0].value.trim() || 'Other', amount: Number(r.children[1].value) }))].filter((x) => x.amount > 0);
 function costTotal() {
   const f = $('carForm').elements;
   $('costTotal').textContent = 'Total cost ' + money(totalCost({ purchase_price: f.purchase_price.value, prep_cost: f.prep_cost.value, costs: readCosts() }));
@@ -313,8 +361,11 @@ function openCar(c) {
   if (c) for (const key of ['year', 'make', 'model', 'mileage', 'price', 'purchase_price', 'prep_cost', 'purchase_date', 'status', 'sale_price', 'sold_date']) f.elements[key].value = c[key] ?? '';
   if (c) f.elements.aliases.value = (c.aliases || []).join(', ');
   $('carTitle').textContent = c ? `Edit ${carName(c)}` : 'Add car';
-  const list = extras(c || {}); $('costRows').replaceChildren();
-  for (const x of list.length ? list : [{ label: 'Licensing' }, { label: 'Registration' }]) costRow(x);
+  $('costRows').replaceChildren();
+  for (const x of extras(c || {})) {
+    const box = [...f.querySelectorAll('[data-cost]')].find((i) => i.dataset.cost.toLowerCase() === x.label.toLowerCase() && !i.value);
+    if (box) box.value = x.amount; else costRow(x);
+  }
   costTotal(); soldFields(); show('stock'); carForm(true); window.scrollTo(0, 0);
 }
 
