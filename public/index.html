@@ -53,6 +53,7 @@
   <div class="stage" aria-hidden="true"><div class="part p0"></div><div class="part p1"></div><div class="part p2"></div></div>
   <h2 id="welcomeText" role="status"></h2>
 </div>
+<dialog id="breakdown" class="card" aria-label="Price breakdown"></dialog>
 <p id="error" role="alert"></p><p id="toast" role="status"></p>
 
 <div id="app" hidden>
@@ -61,7 +62,7 @@
     <button data-tab="today">Today</button>
     <button data-tab="leads">Leads</button>
     <button data-tab="stock">Stock</button>
-    <button data-tab="month">This month</button>
+    <button data-tab="month">Sales by month</button>
     <button data-tab="price">Price Agent</button>
     <button data-tab="settings">Settings</button>
     <button id="signout">Sign out</button>
@@ -108,9 +109,15 @@
         </div></fieldset>
         <fieldset><legend>Money</legend><div class="fields">
           <label>Asking price (£) <input name="price" type="number" min="0" step="0.01"></label>
+          <label>Date bought <input name="purchase_date" type="date"></label>
           <label>What you paid (£) <input name="purchase_price" type="number" min="0" step="0.01"></label>
           <label>Preparation costs (£) <input name="prep_cost" type="number" min="0" step="0.01"></label>
         </div></fieldset>
+        <fieldset><legend>Other costs</legend>
+          <div id="costRows"></div>
+          <datalist id="costNames"><option>Licensing</option><option>Registration</option><option>Road tax</option><option>Shipping</option><option>Import duty</option><option>Import VAT</option><option>MOT</option><option>IVA test</option><option>Transport</option><option>Repairs</option><option>Warranty</option><option>Advertising</option></datalist>
+          <div class="top"><button type="button" id="addCost">Add a cost</button><strong id="costTotal"></strong></div>
+        </fieldset>
         <fieldset><legend>Status</legend><div class="fields">
           <label>Where is it now? <select name="status"><option value="available">Available</option><option value="preparing">In preparation</option><option value="reserved">Reserved</option><option value="sold">Sold</option></select></label>
           <label data-sold>Sale price (£) <input name="sale_price" type="number" min="0" step="0.01"></label>
